@@ -25,7 +25,7 @@ from typing import Dict, List, Tuple, Generator
 # import numpy as np
 
 # Setup logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logging.basicConfig(level=logging.INFO, format="[outline only] %(message)s")
 logger = logging.getLogger(__name__)
 
 # ==============================================================================
@@ -153,21 +153,12 @@ class ModelTrainerShowcase:
         Core training loop showing validation intervals and checkpoint serialization.
         """
         logger.info(f"Starting showcase training harness. Epochs={epochs}, LR={self.lr}")
-        for epoch in range(1, epochs + 1):
-            # [Mock training step]
-            # loss = optimizer.step(loss_fn(model(x), y))
-            train_loss = 0.45 / epoch
-            train_acc = 0.50 + (0.35 * (epoch / epochs))
-            
-            # [Mock validation step]
-            val_loss = 0.48 / epoch
-            val_acc = 0.48 + (0.34 * (epoch / epochs))
-            
-            logger.info(f"Epoch {epoch:02d}/{epochs:02d} | Train Loss: {train_loss:.4f} - Train Acc: {train_acc*100:.2f}% | Val Loss: {val_loss:.4f} - Val Acc: {val_acc*100:.2f}%")
-            
-            # [Mock Save Checkpoint]
-            if epoch == epochs:
-                logger.info("Saved model state dictionary checkpoint to: ./models/checkpoint_best.pth")
+        # In the private implementation, each epoch runs a training step and a
+        # validation step, then saves the best checkpoint:
+        # for epoch in range(1, epochs + 1):
+        #     loss = optimizer.step(loss_fn(model(x), y))
+        #     val_loss, val_acc = evaluate(model, val_data)
+        logger.info("No training is run here. Measured accuracies are in README.md.")
 
 # ==============================================================================
 # 3. SDR SOCKET STREAMING CLIENT & RECEIVER (SOCKETS SKELETONS)
@@ -221,7 +212,7 @@ class SDRTransmissionClientShowcase:
         logger.info("Transmitting raw IQ samples via TCP packet streams...")
 
 # ==============================================================================
-# 4. SLEEK DESKTOP VISUALIZATION INTERFACE (GUI SKELETON)
+# 4. DESKTOP VISUALIZATION INTERFACE (GUI SKELETON)
 # ==============================================================================
 
 class GUIInterfaceShowcase:
@@ -253,7 +244,7 @@ class GUIInterfaceShowcase:
         # [Mock Prediction latency update]
         # prediction = model.predict(signal)
         # gui.update_bar_chart(prediction.probabilities)
-        logger.info("Inference completed in 1.8ms | Predicted: QPSK (Confidence: 94.2%)")
+        logger.info("No inference is run here, so there is no prediction to show.")
 
 # ==============================================================================
 # MAIN EXECUTION (DEMONSTRATIVE SKELETON ENTRANCE)
@@ -299,7 +290,7 @@ def main():
     gui.run_prediction_action("qpsk_sample.npy")
     
     print("\n======================================================================")
-    print("  SHOWCASE COMPLETE - SYSTEM ARCHITECTURE FULLY REPRESENTED")
+    print("  END OF OUTLINE - NO MODEL WAS TRAINED OR RUN")
     print("======================================================================")
 
 if __name__ == "__main__":
