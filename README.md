@@ -1,68 +1,109 @@
-# ⚡ Deep Learning RF Modulation Classifier
+# Deep Learning RF Modulation Classifier
 
-A comprehensive, high-performance deep learning pipeline and live-streaming framework for classifying Radio Frequency (RF) signal modulations. This project implements multiple state-of-the-art neural network architectures, pre-processes standard datasets efficiently, provides an SDR socket simulator, and features a premium dark-themed desktop interface for real-time predictions.
+This project classifies the modulation type of a radio signal from its raw IQ samples. It compares three PyTorch models: a 1D CNN on IQ sequences, a 2D CNN on spectrograms, and a hybrid that fuses both. They are trained on the 24 classes of the RadioML 2018.01A dataset. The trained system was also tested on a Raspberry Pi with simulated real-time signals, not over-the-air captures.
 
----
+It began as a university minor project and is now being extended as a final-year major project, with a paper planned.
 
-## 🏗️ System Architecture
+## Results
 
-The following diagram illustrates the end-to-end flow of the project, spanning lazy data loading, model training, feature-fusion evaluation, live SDR streaming, and desktop visualization:
+| Model | Input | Test accuracy |
+|:---|:---|:---:|
+| 1D CNN | Raw IQ, `(2, 1024)` | 83% |
+| 2D CNN | STFT spectrogram, `(1, 128, 256)` | 77% |
+| **Hybrid fusion** | Both | **87%** |
+
+**Limitation:** the models were trained and evaluated only on signals with SNR ≥ 0 dB. These results do not cover lower SNR.
+
+## Code availability
+
+**The full training and inference code is private while the major project is in progress. It is available on request.**
+
+This repository contains the documentation, dataset metadata and a non-functional code outline. The results above cannot be reproduced from the public files alone.
+
+## Repository structure
+
+```text
+├── .gitignore
+├── README.md
+├── data/
+│   ├── class_names.json        # Names of the 24 modulation classes
+│   └── norm_stats.json         # Mean and standard deviation of the I and Q channels
+├── requirements.txt            # Python dependencies of the full (private) project
+└── rf_classifier_skeleton.py   # Non-functional outline of the code structure
+```
+
+### About `rf_classifier_skeleton.py`
+
+This file shows how the project is organised: classes for the three models, data preparation, training, TCP streaming and the desktop interface. The methods are placeholders that return zeros or write log messages. It contains no neural network layers, does not load data, and does not train a model or classify signals.
+
+Running it only prints a scripted walkthrough. **The loss, accuracy, latency and confidence values it prints are hard-coded examples, not results.** The measured accuracies are in the table above.
+
+### Private modules
+
+These parts of the project are not in this repository:
+
+- **Data preparation:** SNR filtering, stratified splitting and normalization statistics
+- **Training:** the 1D CNN, 2D CNN and hybrid models, plus a script that runs the whole pipeline
+- **ONNX export:** conversion of trained PyTorch models
+- **Streaming:** a simulated SDR transmitter and a TCP receiver that runs inference
+- **Desktop interface:** a Tkinter application for loading signals and viewing predictions
+
+Trained model weights and dataset split files are not included either.
+
+## System architecture
+
+The diagram shows the full project. The processing, training, streaming and interface modules in it are private.
 
 ```mermaid
 graph TD
-    %% Dataset Prep Phase
-    subgraph Data Processing Pipeline
-        A["RadioML 2018.01A Dataset"] -->|prepare_rml2018.py| B["SNR Filtering & Stratification"]
-        B --> C["z-Score Normalization Statistics"]
-        B --> D["Splitting - 70/15/15"]
-        D -->|Save NumPy Index Files| E["data/ Folder"]
+    subgraph Data["Data processing (private)"]
+        A["RadioML 2018.01A dataset"] --> B["SNR filtering (0 dB and above)"]
+        B --> C["Z-score normalization statistics"]
+        B --> D["Stratified 70/15/15 split"]
     end
 
-    %% Model Architectures
-    subgraph Model Training Suite
-        E -->|Raw 1D IQ Sequence| F["train_1d_cnn.py"]
-        E -->|STFT Spectrogram Conversion| G["train_2d_cnn.py"]
-        F -->|Extracts 1D Feature Vectors| H["train_hybrid.py Fusion Head"]
-        G -->|Extracts 2D Spectrogram Features| H
-        H -->|Best Models Saved| I["models/ Folder"]
+    subgraph Training["Model training (private)"]
+        D -->|Raw IQ sequences| F["1D CNN"]
+        D -->|STFT spectrograms| G["2D CNN"]
+        F -->|1D features| H["Hybrid fusion head"]
+        G -->|2D features| H
+        F --> I["Trained models"]
+        G --> I
+        H --> I
     end
 
-    %% Inference & Streaming Phase
-    subgraph Deployment & Visualization
-        I -->|PyTorch Weight Checkpoints| J["gui.py Desktop App"]
-        I -->|ONNX Compile Graph| K["export_onnx.py"]
-        
-        subgraph Real-Time Socket Stream
-            L["sdr_simulator.py Simulator"] -->|TCP Stream| M["inference.py Receiver"]
-        end
-        
-        M -->|Load Weights & Predict| N["Real-time Console Diagnostics"]
-        J -->|Load Signal & Predict| O["Matplotlib Probabilities Display"]
+    subgraph Deployment["Inference (private)"]
+        I --> J["Desktop interface"]
+        I --> K["ONNX export"]
+        L["SDR simulator"] -->|TCP stream| M["Inference receiver"]
+        I --> M
+        M --> N["Console predictions"]
+        J --> O["Class probability plots"]
     end
 
     classDef stage fill:#1a1a2e,stroke:#7c3aed,stroke-width:2px,color:#e2e8f0;
-    class A,E,I,J,L,M stage;
+    class A,I,J,L,M stage;
 ```
 
----
+## Model architectures
 
-## 🧠 Model Architectures
+### 1D CNN
 
-This project implements three distinct architectures in **PyTorch**:
+- **Input:** raw IQ sequences with shape `(2, 1024)`.
+- **Structure:** 1D convolutional layers with batch normalization and max pooling. Global average pooling produces a 256-value feature vector, which goes to a fully connected classifier.
+- **Purpose:** learns phase and amplitude changes directly from the time-domain signal.
 
-### 1. 1D CNN Architecture
-* **Inputs**: Raw IQ sequences with shape `(2, 1024)`.
-* **Flow**: Features are extracted using sequential 1D convolutional layers with batch normalization and MaxPool layers. Global Average Pooling (GAP) aggregates these features into a vector of size `256`, which is then passed to a fully-connected classifier head.
-* **Focus**: Fast inference, capture of raw phase/amplitude transitions over time.
+### 2D CNN
 
-### 2. 2D CNN Spectrogram Architecture
-* **Inputs**: 2D STFT Spectrograms with shape `(1, 128, 256)` derived from raw complex signals.
-* **Flow**: Uses Scipy's Short-Time Fourier Transform (STFT) to map time-domain transitions into spatial-frequency spectrograms, normalizing the outputs. These are processed by consecutive 2D convolutional blocks and max-pooling, ending in a Global Average Pooling layer and classification head.
-* **Focus**: High noise resistance, leveraging frequency-domain signatures.
+- **Input:** spectrograms with shape `(1, 128, 256)`, computed from the IQ signal with SciPy's Short-Time Fourier Transform (STFT) and normalized.
+- **Structure:** 2D convolutional blocks with max pooling, followed by global average pooling and a classifier.
+- **Purpose:** learns how the signal's frequency content changes over time.
 
-### 3. Hybrid Feature Fusion Model
-* **Inputs**: Joint raw IQ sequences and 2D Spectrograms.
-* **Flow**: Combines trained 1D CNN and 2D CNN feature extractors. The features output from the respective pooling layers are concatenated (size `512`) and fed into a dense multi-layer fusion classifier head.
+### Hybrid feature fusion
+
+- **Input:** the raw IQ sequence and its spectrogram.
+- **Structure:** the 256-value feature vectors from the 1D and 2D CNNs are concatenated into 512 values and passed to a multi-layer classifier.
+- **Purpose:** combines time-domain and frequency-domain features.
 
 ```mermaid
 graph LR
@@ -84,122 +125,36 @@ graph LR
     style Output fill:#10b981,stroke:#fff,stroke-width:1px,color:#fff;
 ```
 
----
+## Simulated real-time streaming
 
-## 📂 Repository Structure
+The private streaming modules imitate a software-defined radio (SDR) sending IQ data over TCP to a receiver such as a Raspberry Pi. No radio hardware is involved in the signal source. The simulator generates BPSK, QPSK and 16QAM signals and applies:
 
-```bash
-├── data/                  # Metadata configurations & processed split indices (NPY files gitignored)
-│   ├── class_names.json   # Supported modulation types (24 classes)
-│   └── norm_stats.json    # Channel-wise normalization statistics
-├── models/                # PyTorch check-point binaries (*.pth gitignored)
-├── prepare_rml2018.py     # Efficient dataset loader, SNR filter & train/val/test splitter
-├── train_1d_cnn.py        # 1D-CNN Model Trainer
-├── train_2d_cnn.py        # 2D-CNN Spectrogram Trainer
-├── train_hybrid.py        # Multi-Architecture Feature Fusion Trainer
-├── export_onnx.py         # PyTorch-to-ONNX graph exporter
-├── sdr_simulator.py       # Simulated SDR stream generator with fading/channel noise
-├── inference.py           # Stream receiver and socket inference script
-├── gui.py                 # Sleek desktop Tkinter prediction environment
-└── requirements.txt       # Project python dependencies
-```
-
----
-
-## ⚡ Live SDR Simulation & Streaming
-
-The project contains a complete server-client simulation module. You can simulate an active **Software Defined Radio (SDR)** transmitter streaming IQ data over TCP to an inference receiver (e.g., representing a Raspberry Pi or local server).
-
-* **Channel Degradation**: `sdr_simulator.py` simulates real-world environments by applying:
-  * **Rayleigh Fading** (multipath interference)
-  * **Carrier Frequency Offset (CFO)**
-  * **IQ Imbalance** (gain offset)
-  * **AWGN Noise** (user-defined SNR values)
+- Rayleigh fading
+- Carrier frequency offset (CFO)
+- IQ imbalance (gain offset)
+- Additive white Gaussian noise (AWGN) at a chosen SNR
 
 ```mermaid
 sequenceDiagram
-    participant SDR as sdr_simulator.py (Client)
-    participant Server as inference.py (Server)
+    participant SDR as SDR simulator (client, private)
+    participant Server as Inference receiver (server, private)
     
     Note over SDR: Generates synthetic signal<br/>(BPSK, QPSK, 16QAM)
-    Note over SDR: Applies Rayleigh Fading,<br/>CFO, IQ Imbalance & AWGN
-    SDR->>Server: Connects via TCP (Port 5000)
+    Note over SDR: Applies Rayleigh fading,<br/>CFO, IQ imbalance and AWGN
+    SDR->>Server: Connects via TCP
     
-    loop Real-Time Stream
-        SDR->>Server: Send raw IQ float32 bytes (1024 samples)
-        Note over Server: Receives signal bytes
-        Note over Server: normalizes using data/norm_stats.json
-        Note over Server: Runs 1D CNN Inference
-        Server->>Server: Prints Prediction & Confidence
+    loop Real-time stream
+        SDR->>Server: Sends raw IQ float32 bytes (1024 samples)
+        Note over Server: Normalizes using data/norm_stats.json
+        Note over Server: Runs 1D CNN inference
+        Server->>Server: Prints prediction and confidence
     end
 ```
 
----
+## Dataset
 
-## 🚀 Setup & Installation
+The project uses RadioML 2018.01A (`GOLD_XYZ_OSC.0001_1024.hdf5`), which contains IQ signals, one-hot labels and SNR values. The dataset is not included here.
 
-### 1. Prerequisite Installations
-Ensure you have python 3.10+ installed. Clone the repository and install all required modules:
-```bash
-pip install -r requirements.txt
-```
+## License and copyright
 
-### 2. Download the Dataset
-This pipeline is optimized for the **RadioML 2018.01A** dataset (consisting of HDF5 data containing IQ signals, one-hot labels, and SNR indicators).
-* Obtain the HDF5 dataset file (`GOLD_XYZ_OSC.0001_1024.hdf5`).
-* Keep the dataset outside this project folder (or within a secure, ignored directory) to maintain repository speed.
-
----
-
-## 💻 Usage Guide
-
-### Step 1: Pre-process & Filter Dataset
-Run the memory-efficient preparation script to filter dataset samples with SNR $\ge$ 0 dB, split them into stratified folds, and compute normalization stats:
-```bash
-python prepare_rml2018.py --dataset /path/to/GOLD_XYZ_OSC.0001_1024.hdf5 --out_dir ./data --min_snr 0
-```
-
-### Step 2: Run End-to-End Training
-You can train each model individually or trigger the unified orchestration pipeline script:
-```bash
-python run_pipeline.py --dataset /path/to/GOLD_XYZ_OSC.0001_1024.hdf5 --data_dir ./data --save_dir ./models --epochs 50
-```
-
-### Step 3: Run the Desktop GUI
-Open the premium, custom dark-themed Tkinter GUI. You can load a trained model, load native IQ signals (`.npy`), or generate random signals to run inference and visualize probability distributions:
-```bash
-# Launch default app
-python gui.py
-
-# Pre-load specific checkpoint
-python gui.py --model ./models/1d_cnn_best.pth --arch 1d
-```
-
-### Step 4: Run Real-time Streaming Simulation
-Simulate a live SDR client feeding an offline model processor over TCP:
-
-1. **Start the Receiver / Server**:
-   ```bash
-   python inference.py --model ./models/1d_cnn_best.pth --stream --host 127.0.0.1 --port 5000
-   ```
-2. **Start the Simulator / Transmitter**:
-   ```bash
-   python sdr_simulator.py --pi_ip 127.0.0.1 --port 5000 --snr 12
-   ```
-
----
-
-## 📈 Performance Summary
-
-*Predefined placeholders for minor-project validation:*
-
-| Architecture | Test Accuracy | Avg. Latency (ms) | Key Features |
-|:---|:---:|:---:|:---|
-| **1D CNN** | ~--% | ~1.5 ms | High-speed, sequential spatial mapping |
-| **2D CNN** | ~--% | ~4.2 ms | Robust spectrogram-based noise resistance |
-| **Hybrid Fusion** | **~--%** | ~5.8 ms | Combined time-frequency multimodal fusion |
-
----
-
-## 🛡️ License & Copyright
 Developed as a University Minor Project. All rights reserved. Code is distributed for educational and assessment purposes.
