@@ -36,7 +36,7 @@ This repository contains the documentation, dataset metadata and a non-functiona
 
 This file shows how the project is organised: classes for the three models, data preparation, training, TCP streaming and the desktop interface. The methods are placeholders that return zeros or write log messages. It contains no neural network layers, does not load data, and does not train a model or classify signals.
 
-Running it only prints a scripted walkthrough. **The loss, accuracy, latency and confidence values it prints are hard-coded examples, not results.** The measured accuracies are in the table above.
+Running it only prints a walkthrough of the structure. It does not train or run a model and prints no results. The measured accuracies are in the table above.
 
 ### Private modules
 
